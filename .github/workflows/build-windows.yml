@@ -1,0 +1,68 @@
+name: Build Windows x64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'Source/**'
+      - 'CMakeLists.txt'
+      - 'assets/**'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Windows PC x64 (VST3 + Standalone)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Clone JUCE 8.0.4
+        shell: bash
+        run: |
+          BASE="https://github.com"
+          REPO="/juce-framework/JUCE.git"
+          git clone --depth 1 --branch 8.0.4 "${BASE}${REPO}" JUCE
+
+      - name: Configure CMake (Visual Studio 2022 x64)
+        run: cmake -B build_win -G "Visual Studio 17 2022" -A x64
+
+      - name: Build Windows Release
+        run: cmake --build build_win --config Release --parallel
+
+      - name: Package Windows ZIP (GNU GPLv3)
+        shell: bash
+        run: |
+          mkdir -p win_release
+          cp -R "build_win/AccessitCompressor_artefacts/Release/VST3/Accessit Compressor.vst3" win_release/
+          cp "build_win/AccessitCompressor_artefacts/Release/Standalone/Accessit Compressor.exe" win_release/
+          cp LICENSE win_release/LICENSE.txt
+
+          cat << 'TXT' > win_release/LISEZ-MOI.txt
+          Accessit Compressor v1.0.0 (Windows PC 64-bit) - Licence GNU GPLv3
+
+          Installation :
+          1. Copiez le dossier "Accessit Compressor.vst3" dans :
+             C:\Program Files\Common Files\VST3\
+          2. Lancez "Accessit Compressor.exe" pour utiliser la version autonome.
+          TXT
+
+          7z a "Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip" ./win_release/*
+
+      - name: Upload Artifact to Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: Accessit_Compressor_v1.0.0_GPLv3_Windows_x64
+          path: Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip
+
+      - name: Attach Windows ZIP to v1.0.0 Release
+        if: startsWith(github.ref, 'refs/heads/main')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          files: Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip
