@@ -12,7 +12,7 @@ add_subdirectory(JUCE)
 if(APPLE)
     set(APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.icns")
 else()
-    set(APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico")
+    set(APP_ICON "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.png")
 endif()
 
 juce_add_plugin(AccessitCompressor
