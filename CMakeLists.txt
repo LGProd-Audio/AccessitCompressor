@@ -18,8 +18,8 @@ juce_add_plugin(AccessitCompressor
     PLUGIN_CODE Accs
     FORMATS AU VST3 Standalone
     PRODUCT_NAME "Accessit Compressor"
-    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.icns"
-    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.icns"
+    ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.$<IF:$<PLATFORM_ID:Darwin>,icns,ico>"
+    ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.$<IF:$<PLATFORM_ID:Darwin>,icns,ico>"
 )
 juce_generate_juce_header(AccessitCompressor)
 target_sources(AccessitCompressor PRIVATE Source/PluginProcessor.cpp Source/PluginEditor.cpp)
