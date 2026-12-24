@@ -4,11 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths:
-      - 'Source/**'
-      - 'CMakeLists.txt'
-      - 'assets/**'
-      - '.github/workflows/build-windows.yml'
 
 permissions:
   contents: write
@@ -29,7 +24,7 @@ jobs:
           REPO="/juce-framework/JUCE.git"
           git clone --depth 1 --branch 8.0.4 "${BASE}${REPO}" JUCE
 
-      - name: Configure CMake (Visual Studio 2022 x64)
+      - name: Configure CMake (Windows x64)
         run: cmake -B build_win -DCMAKE_BUILD_TYPE=Release
 
       - name: Build Windows Release
