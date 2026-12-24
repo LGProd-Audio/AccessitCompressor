@@ -3,3 +3,4 @@ JUCE/
 .DS_Store
 *.pkg
 build_win/
+*.zip

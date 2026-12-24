@@ -6,6 +6,10 @@
 
 ---
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="Accessit Compressor Interface" width="720">
+</p>
+
 ## 🇫🇷 Français
 
 **Accessit Compressor** est une émulation open-source (sous licence **GNU GPLv3**) du compresseur analogique britannique **Bandive Accessit Compressor** (1979).
