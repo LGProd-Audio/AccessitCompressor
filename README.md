@@ -1,7 +1,7 @@
 # Accessit Compressor v1.0.0
 
 [![License: GPL v3](https://shields.io)](https://gnu.org)
-[![Platform: macOS Universal](https://shields.io)](#)
+[![Platform: macOS & Windows](https://shields.io)](#)
 [![Formats: VST3 | AU | Standalone](https://shields.io)](#)
 
 ---
@@ -24,18 +24,26 @@
   * Façade fidèle à l'unité matérielle d'origine avec vumètre analogique *Dynamic Range Reduction* (-20 à +3 dB).
   * Fenêtre vectorielle redimensionnable proportionnellement, double-clic de réinitialisation, mode de réglage fin (`Shift` / `Cmd`) et infobulles contextuelles en dB / ms.
 
-### Installation rapide (macOS Universal Binary)
-Téléchargez et exécutez l'installeur **`Accessit_Compressor_v1.0.0_GPLv3_macOS_Universal.pkg`** (clic droit > *Ouvrir* au premier lancement) pour installer automatiquement :
-* **VST3** : `/Library/Audio/Plug-Ins/VST3/Accessit Compressor.vst3`
-* **Audio Unit (AU)** : `/Library/Audio/Plug-Ins/Components/Accessit Compressor.component`
-* **Application autonome** : `/Applications/Accessit Compressor.app`
+### Installation rapide (Releases GitHub)
+* **macOS (Apple Silicon `arm64` & Intel `x86_64`)** :
+  Téléchargez et exécutez **`Accessit_Compressor_v1.0.0_GPLv3_macOS_Universal.pkg`** (clic droit > *Ouvrir* au premier lancement) pour installer automatiquement :
+  * **VST3** : `/Library/Audio/Plug-Ins/VST3/Accessit Compressor.vst3`
+  * **Audio Unit (AU)** : `/Library/Audio/Plug-Ins/Components/Accessit Compressor.component`
+  * **Application autonome** : `/Applications/Accessit Compressor.app`
+* **Windows PC (64-bit)** :
+  Téléchargez **`Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip`**, copiez `Accessit Compressor.vst3` dans `C:\Program Files\Common Files\VST3\` ou lancez directement `Accessit Compressor.exe`.
 
 ### Compilation depuis les sources (CMake + JUCE 8)
+
+#### Sur macOS (Universal Binary)
 ```bash
-git clone --depth 1 --branch 8.0.4 https://github.com JUCE
+git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git JUCE
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
 cmake --build build --config Release -j\$(sysctl -n hw.ncpu)
 ```
+
+#### Sur Windows PC (Visual Studio 2022)
+Clonez le dépôt puis double-cliquez simplement sur **`build_windows.bat`** (ou exécutez-le dans l'invite de commandes) pour compiler le VST3, l'application Standalone et générer le `.zip` de distribution.
 
 ---
 
@@ -57,18 +65,26 @@ cmake --build build --config Release -j\$(sysctl -n hw.ncpu)
   * Authentic vintage faceplate with animated *Dynamic Range Reduction* VU meter (-20 to +3 dB).
   * Fixed-aspect-ratio resizable vector UI, double-click reset, fine-drag mode (`Shift` / `Cmd`), and auto-hiding dB / ms readouts.
 
-### Quick Install (macOS Universal Binary)
-Run **`Accessit_Compressor_v1.0.0_GPLv3_macOS_Universal.pkg`** (Right-click > *Open* on first run) to install:
-* **VST3**: `/Library/Audio/Plug-Ins/VST3/Accessit Compressor.vst3`
-* **Audio Unit (AU)**: `/Library/Audio/Plug-Ins/Components/Accessit Compressor.component`
-* **Standalone App**: `/Applications/Accessit Compressor.app`
+### Quick Install (GitHub Releases)
+* **macOS (Apple Silicon `arm64` & Intel `x86_64`)**:
+  Run **`Accessit_Compressor_v1.0.0_GPLv3_macOS_Universal.pkg`** (Right-click > *Open* on first run) to install:
+  * **VST3**: `/Library/Audio/Plug-Ins/VST3/Accessit Compressor.vst3`
+  * **Audio Unit (AU)**: `/Library/Audio/Plug-Ins/Components/Accessit Compressor.component`
+  * **Standalone App**: `/Applications/Accessit Compressor.app`
+* **Windows PC (64-bit)**:
+  Download **`Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip`**, copy `Accessit Compressor.vst3` into `C:\Program Files\Common Files\VST3\` or run `Accessit Compressor.exe`.
 
 ### Building from Source (CMake + JUCE 8)
+
+#### macOS (Universal Binary)
 ```bash
-git clone --depth 1 --branch 8.0.4 https://github.com JUCE
+git clone --depth 1 --branch 8.0.4 https://github.com/juce-framework/JUCE.git JUCE
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET="11.0"
 cmake --build build --config Release -j\$(sysctl -n hw.ncpu)
 ```
+
+#### Windows PC (Visual Studio 2022)
+Clone the repository and double-click **`build_windows.bat`** to automatically build the VST3 plugin, the Standalone `.exe`, and package the release `.zip`.
 
 ---
 
