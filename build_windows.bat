@@ -8,7 +8,7 @@ if not exist "JUCE" (
 )
 
 echo === 2. Configuration CMake (Windows x64) ===
-cmake -B build_win -G "Visual Studio 17 2022" -A x64
+cmake -B build_win -DCMAKE_BUILD_TYPE=Release
 if %errorlevel% neq 0 exit /b %errorlevel%
 
 echo === 3. Compilation VST3 et Standalone (Release) ===
