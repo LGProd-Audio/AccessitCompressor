@@ -1,5 +1,7 @@
 # Accessit Compressor v1.1.0
 
+![Accessit Compressor Interface](assets/screenshot.png)
+
 ---
 
 ## 🇫🇷 Français
