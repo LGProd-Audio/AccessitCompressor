@@ -1,6 +1,6 @@
 # Accessit Compressor v1.1.0
 
-![Accessit Compressor v1.1.0](assets/screenshot.png)
+
 
 
 
