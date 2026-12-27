@@ -1,18 +1,3 @@
-/*
- * Accessit Compressor v1.0.0
- * Copyright (C) 2026 BandiveReplica
- *
- * This program is free software: you can redistribute it and/or modify
- * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
- * (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
- * GNU General Public License for more details.
- */
-
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 #include <cmath>
@@ -35,6 +20,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout AccessitCompressorAudioProce
     params.push_back (std::make_unique<juce::AudioParameterFloat> (
         "release", "Release", juce::NormalisableRange<float> (1.0f, 10.0f, 0.01f), 3.0f));
 
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        "output", "Output Trim", juce::NormalisableRange<float> (-12.0f, 12.0f, 0.1f), 0.0f));
+
+    params.push_back (std::make_unique<juce::AudioParameterFloat> (
+        "mix", "Parallel Mix", juce::NormalisableRange<float> (0.0f, 100.0f, 0.5f), 100.0f));
+
+    params.push_back (std::make_unique<juce::AudioParameterChoice> (
+        "attack", "Attack Mode", juce::StringArray { "0.5 ms (Fast)", "1.5 ms (1979 Stock)", "5.0 ms (Punch)" }, 1));
+
     params.push_back (std::make_unique<juce::AudioParameterBool> (
         "bypass", "Bypass", false));
 
@@ -42,6 +36,52 @@ juce::AudioProcessorValueTreeState::ParameterLayout AccessitCompressorAudioProce
         "schpf", "SC HPF 85Hz", true));
 
     return { params.begin(), params.end() };
+}
+
+void AccessitCompressorAudioProcessor::applyFactoryPreset (int idx)
+{
+    auto setParam = [this] (const juce::String& id, float plainVal)
+    {
+        if (auto* p = apvts.getParameter (id))
+            p->setValueNotifyingHost (p->convertTo0to1 (plainVal));
+    };
+
+    switch (idx)
+    {
+        case 1: // Default 1979 Factory
+            setParam ("input", 4.0f); setParam ("release", 3.0f); setParam ("output", 0.0f);
+            setParam ("mix", 100.0f); setParam ("attack", 1.0f); setParam ("schpf", 1.0f);
+            break;
+        case 2: // Lead Vocal
+            setParam ("input", 4.8f); setParam ("release", 3.5f); setParam ("output", -1.0f);
+            setParam ("mix", 100.0f); setParam ("attack", 1.0f); setParam ("schpf", 1.0f);
+            break;
+        case 3: // Spoken Word / Rap
+            setParam ("input", 5.8f); setParam ("release", 2.0f); setParam ("output", -1.5f);
+            setParam ("mix", 100.0f); setParam ("attack", 0.0f); setParam ("schpf", 1.0f);
+            break;
+        case 4: // Electric Bass (1979 Full-Band)
+            setParam ("input", 5.2f); setParam ("release", 4.2f); setParam ("output", -1.0f);
+            setParam ("mix", 100.0f); setParam ("attack", 2.0f); setParam ("schpf", 0.0f);
+            break;
+        case 5: // Acoustic Guitar
+            setParam ("input", 4.2f); setParam ("release", 3.2f); setParam ("output", 0.0f);
+            setParam ("mix", 85.0f);  setParam ("attack", 1.0f); setParam ("schpf", 1.0f);
+            break;
+        case 6: // Electric Guitar Sustain
+            setParam ("input", 6.0f); setParam ("release", 5.0f); setParam ("output", -2.0f);
+            setParam ("mix", 100.0f); setParam ("attack", 1.0f); setParam ("schpf", 1.0f);
+            break;
+        case 7: // Snare Punch
+            setParam ("input", 5.8f); setParam ("release", 2.0f); setParam ("output", -1.0f);
+            setParam ("mix", 80.0f);  setParam ("attack", 2.0f); setParam ("schpf", 1.0f);
+            break;
+        case 8: // Drum Room Parallel Smash
+            setParam ("input", 7.8f); setParam ("release", 1.5f); setParam ("output", -3.0f);
+            setParam ("mix", 45.0f);  setParam ("attack", 0.0f); setParam ("schpf", 0.0f);
+            break;
+        default: break;
+    }
 }
 
 void AccessitCompressorAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
@@ -84,19 +124,19 @@ void AccessitCompressorAudioProcessor::prepareToPlay (double sampleRate, int sam
     sidechainBuffer.setSize (static_cast<int> (numChannels), maxBlock * 4, false, true, false);
     dryBuffer.setSize (static_cast<int> (numChannels), maxBlock, false, true, false);
 
-    smoothedInputGainDb.reset (osSampleRate, 0.020);
-    smoothedReleaseSec.reset  (osSampleRate, 0.020);
-    smoothedBypassMix.reset   (sampleRate,   0.015);
+    smoothedInputGainDb.reset  (osSampleRate, 0.020);
+    smoothedReleaseSec.reset   (osSampleRate, 0.020);
+    smoothedOutputGainDb.reset (sampleRate,   0.020);
+    smoothedParallelMix.reset  (sampleRate,   0.020);
+    smoothedBypassMix.reset    (sampleRate,   0.015);
 
     const float normIn  = (apvts.getRawParameterValue ("input")->load() - 1.0f) / 9.0f;
     const float normRel = (apvts.getRawParameterValue ("release")->load() - 1.0f) / 9.0f;
-    const float initInDb  = -12.0f + std::pow (normIn, 1.15f) * 36.0f;
-    const float initRel   = 0.1f * std::pow (20.0f, normRel);
-    const bool initBypass = apvts.getRawParameterValue ("bypass")->load() > 0.5f;
-
-    smoothedInputGainDb.setCurrentAndTargetValue (initInDb);
-    smoothedReleaseSec.setCurrentAndTargetValue  (initRel);
-    smoothedBypassMix.setCurrentAndTargetValue   (initBypass ? 0.0f : 1.0f);
+    smoothedInputGainDb.setCurrentAndTargetValue  (-12.0f + std::pow (normIn, 1.15f) * 36.0f);
+    smoothedReleaseSec.setCurrentAndTargetValue   (0.1f * std::pow (20.0f, normRel));
+    smoothedOutputGainDb.setCurrentAndTargetValue (apvts.getRawParameterValue ("output")->load());
+    smoothedParallelMix.setCurrentAndTargetValue  (apvts.getRawParameterValue ("mix")->load() / 100.0f);
+    smoothedBypassMix.setCurrentAndTargetValue    (apvts.getRawParameterValue ("bypass")->load() > 0.5f ? 0.0f : 1.0f);
 }
 
 void AccessitCompressorAudioProcessor::releaseResources()
@@ -111,7 +151,6 @@ bool AccessitCompressorAudioProcessor::isBusesLayoutSupported (const BusesLayout
     if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
      && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
         return false;
-
     return layouts.getMainOutputChannelSet() == layouts.getMainInputChannelSet();
 }
 void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -127,7 +166,6 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
     if (numSamples == 0 || totalIn == 0 || oversampling == nullptr)
         return;
 
-    // 1. Alignement temporel exact du signal Dry (Bypass) sur la latence de l'oversampling
     for (int ch = 0; ch < totalIn; ++ch)
     {
         for (int s = 0; s < numSamples; ++s)
@@ -138,20 +176,20 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
         }
     }
 
-    // Loi logarithmique authentique des potentiomètres carbone 1979
     const float normIn  = (apvts.getRawParameterValue ("input")->load() - 1.0f) / 9.0f;
     const float normRel = (apvts.getRawParameterValue ("release")->load() - 1.0f) / 9.0f;
-    const float targetInputDb = -12.0f + std::pow (normIn, 1.15f) * 36.0f;
-    const float targetRelSec  = 0.1f * std::pow (20.0f, normRel);
+
+    smoothedInputGainDb.setTargetValue  (-12.0f + std::pow (normIn, 1.15f) * 36.0f);
+    smoothedReleaseSec.setTargetValue   (0.1f * std::pow (20.0f, normRel));
+    smoothedOutputGainDb.setTargetValue (apvts.getRawParameterValue ("output")->load());
+    smoothedParallelMix.setTargetValue  (apvts.getRawParameterValue ("mix")->load() / 100.0f);
 
     const bool isBypassed = apvts.getRawParameterValue ("bypass")->load() > 0.5f;
     const bool useScHpf   = apvts.getRawParameterValue ("schpf")->load() > 0.5f;
+    const int attackMode  = static_cast<int> (std::round (apvts.getRawParameterValue ("attack")->load()));
 
-    smoothedInputGainDb.setTargetValue (targetInputDb);
-    smoothedReleaseSec.setTargetValue  (targetRelSec);
-    smoothedBypassMix.setTargetValue   (isBypassed ? 0.0f : 1.0f);
+    smoothedBypassMix.setTargetValue (isBypassed ? 0.0f : 1.0f);
 
-    // 2. Suréchantillonnage 4x
     juce::dsp::AudioBlock<float> baseBlock (buffer);
     juce::dsp::AudioBlock<float> osBlock = oversampling->processSamplesUp (baseBlock);
 
@@ -175,12 +213,12 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
         sidechainHpf.process (juce::dsp::ProcessContextReplacing<float> (scBlock));
     }
 
-    // Paramètres physiques des composants Bandive Accessit (1979) avec dispersion ±2% L/R
-    const float chChargeTau[2]   = { 0.00147f, 0.00153f }; // Résistance série + condo tantale (attaque ~1.5 ms)
-    const float chRelScale[2]    = { 1.015f,   0.985f   }; // Tolérance potar Release
-    const float chDiodeKneeV[2]  = { 0.122f,   0.128f   }; // Tension seuil redresseur silicium 1N4148 (normalisée)
-    const float chMakeupDb[2]    = { 4.42f,    4.58f    }; // Gain étage ampli op de sortie
-    const float chFetAlpha[2]    = { 0.115f,   0.125f   }; // Non-linéarité canal JFET 2N5457/BF245
+    const float baseAttackSec = (attackMode == 0) ? 0.0005f : ((attackMode == 2) ? 0.0050f : 0.0015f);
+    const float chChargeTau[2]   = { baseAttackSec * 0.98f, baseAttackSec * 1.02f };
+    const float chRelScale[2]    = { 1.015f,   0.985f   };
+    const float chDiodeKneeV[2]  = { 0.122f,   0.128f   };
+    const float chMakeupDb[2]    = { 4.42f,    4.58f    };
+    const float chFetAlpha[2]    = { 0.115f,   0.125f   };
 
     const float fastChargeCoeff[2] = {
         std::exp (-1.0f / (osSampleRate * chChargeTau[0])),
@@ -188,8 +226,6 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
     };
     const float slowChargeCoeff = std::exp (-1.0f / (osSampleRate * 0.038f));
     const float slowDischCoeff  = std::exp (-1.0f / (osSampleRate * 0.460f));
-
-    // Limite de vitesse de balayage (Slew Rate) de l'ampli op TL071/741 ramenée au domaine audio normalisé
     const float maxSlewPerSample = 6.5f / (osSampleRate / 44100.0f);
 
     const float makeupGain[2] = {
@@ -199,13 +235,11 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
 
     float maxGrBlock = 0.0f;
 
-    // 3. Simulation physique du circuit (Redresseur Diodes -> Condo Tantale -> Grille JFET -> Ampli Op TL071/741)
     for (int s = 0; s < osNumSamples; ++s)
     {
         const float currentInGain = juce::Decibels::decibelsToGain (smoothedInputGainDb.getNextValue());
         const float baseRelSec    = smoothedReleaseSec.getNextValue();
 
-        // Tension en sortie du préampli sidechain
         float scVolt[2] = { 0.0f, 0.0f };
         float linkedScVolt = 0.0f;
         for (int ch = 0; ch < std::min (2, totalIn); ++ch)
@@ -217,16 +251,10 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
         for (int ch = 0; ch < std::min (2, totalIn); ++ch)
         {
             const float vDrive = (totalIn > 1) ? (0.85f * linkedScVolt + 0.15f * scVolt[ch]) : scVolt[0];
-
-            // Modèle physique du redresseur à diode silicium 1N4148 (conduction exponentielle douce -> Soft Knee naturel)
-            // Courant de diode I_d proportionnel à log(1 + exp((V_drive - V_knee) / V_T))
             const float vThermal = 0.048f;
             const float vDiff    = (vDrive - chDiodeKneeV[ch]) / vThermal;
-            const float vRectified = (vDiff > 12.0f)
-                                       ? (vDiff * vThermal)
-                                       : (vThermal * std::log1p (std::exp (vDiff)));
+            const float vRectified = (vDiff > 12.0f) ? (vDiff * vThermal) : (vThermal * std::log1p (std::exp (vDiff)));
 
-            // Charge et décharge du condensateur tantale de contrôle de grille JFET
             const float dischCoeff = std::exp (-1.0f / (osSampleRate * (baseRelSec * chRelScale[ch])));
 
             if (vRectified > capVoltageFast[ch])
@@ -239,28 +267,22 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
             else
                 capVoltageSlow[ch] = slowDischCoeff * capVoltageSlow[ch] + (1.0f - slowDischCoeff) * vRectified;
 
-            // Tension de grille V_GS résultante et loi d'atténuation d'usine (~6:1) du pont diviseur JFET
             const float vGate = 0.78f * capVoltageFast[ch] + 0.22f * capVoltageSlow[ch];
             const float gainReductionDb = -20.0f * std::log10 (1.0f + 5.2f * vGate);
             maxGrBlock = std::min (maxGrBlock, gainReductionDb);
 
-            // Pont diviseur résistif + canal JFET en région ohmique (2e harmonique chaude)
             const float vIn     = osBlock.getSample (ch, s) * currentInGain;
             const float gLin    = juce::Decibels::decibelsToGain (gainReductionDb);
             const float grDepth = juce::jlimit (0.0f, 1.0f, -gainReductionDb / 18.0f);
             const float vJfet   = gLin * vIn * (1.0f - chFetAlpha[ch] * grDepth * juce::jlimit (-1.2f, 1.2f, vIn));
 
-            // Étage ampli op de sortie TL071 / 741 alimenté en +24V DC simple :
-            // 1) Limitation douce de la vitesse de balayage (Slew Rate)
             float targetOpOut = vJfet * makeupGain[ch];
             float deltaV      = juce::jlimit (-maxSlewPerSample, maxSlewPerSample, targetOpOut - opAmpPrevOut[ch]);
             float slewedOut   = opAmpPrevOut[ch] + deltaV;
             opAmpPrevOut[ch]  = slewedOut;
 
-            // 2) Saturation asymétrique douce des rails d'alimentation 24V (masse virtuelle 12V)
             const float railBias = 0.035f;
             float vOut = (std::tanh ((slewedOut + railBias) * 0.86f) - std::tanh (railBias * 0.86f)) / 0.86f;
-
             osBlock.setSample (ch, s, vOut);
         }
     }
@@ -268,17 +290,21 @@ void AccessitCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& b
     vintageAirLpf.process (juce::dsp::ProcessContextReplacing<float> (osBlock));
     oversampling->processSamplesDown (baseBlock);
 
-    // 4. Mixage Bypass / In aligné en phase au sample près
+    // Mixage parallèle (Dry/Wet) + Output Trim + Bypass aligné en phase au sample près
     for (int s = 0; s < numSamples; ++s)
     {
-        const float wetMix = smoothedBypassMix.getNextValue();
-        const float dryMix = 1.0f - wetMix;
+        const float activeMix = smoothedBypassMix.getNextValue();
+        const float parMix    = smoothedParallelMix.getNextValue();
+        const float outGain   = juce::Decibels::decibelsToGain (smoothedOutputGainDb.getNextValue());
+
+        const float effectiveWet = activeMix * parMix;
+        const float effectiveDry = 1.0f - effectiveWet;
 
         for (int ch = 0; ch < totalIn; ++ch)
         {
-            const float wetSample = buffer.getSample (ch, s);
+            const float wetSample = buffer.getSample (ch, s) * outGain;
             const float drySample = dryBuffer.getSample (ch, s);
-            buffer.setSample (ch, s, wetSample * wetMix + drySample * dryMix);
+            buffer.setSample (ch, s, wetSample * effectiveWet + drySample * effectiveDry);
         }
     }
 

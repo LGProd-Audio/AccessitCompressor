@@ -3,7 +3,8 @@ name: Build Windows x64
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    tags:
+      - 'v*'
 
 permissions:
   contents: write
@@ -33,13 +34,19 @@ jobs:
       - name: Package Windows ZIP (GNU GPLv3)
         shell: bash
         run: |
+          VERSION="${GITHUB_REF_NAME:-v1.1.0}"
           mkdir -p win_release
           cp -R "build_win/AccessitCompressor_artefacts/Release/VST3/Accessit Compressor.vst3" win_release/
           cp "build_win/AccessitCompressor_artefacts/Release/Standalone/Accessit Compressor.exe" win_release/
           cp LICENSE win_release/LICENSE.txt
 
-          cat << 'TXT' > win_release/LISEZ-MOI.txt
-          Accessit Compressor v1.0.0 (Windows PC 64-bit) - Licence GNU GPLv3
+          cat << TXT > win_release/LISEZ-MOI.txt
+          Accessit Compressor ${VERSION} (Windows PC 64-bit) - Licence GNU GPLv3
+
+          Nouveautes v1.1.0 :
+          - Menu de 8 presets d'usine au clic sur le logo Accessit
+          - Mini-potentiometres OUT (-12/+12 dB) et MIX parallele (0-100%)
+          - Selecteur d'attaque ATK (0.5 ms / 1.5 ms / 5.0 ms)
 
           Installation :
           1. Copiez le dossier "Accessit Compressor.vst3" dans :
@@ -47,17 +54,17 @@ jobs:
           2. Lancez "Accessit Compressor.exe" pour utiliser la version autonome.
           TXT
 
-          7z a "Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip" ./win_release/*
+          7z a "Accessit_Compressor_${VERSION}_GPLv3_Windows_x64.zip" ./win_release/*
 
       - name: Upload Artifact to Actions
         uses: actions/upload-artifact@v4
         with:
-          name: Accessit_Compressor_v1.0.0_GPLv3_Windows_x64
-          path: Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip
+          name: Accessit_Compressor_Windows_x64
+          path: "Accessit_Compressor_*_GPLv3_Windows_x64.zip"
 
-      - name: Attach Windows ZIP to v1.0.0 Release
-        if: startsWith(github.ref, 'refs/heads/main')
+      - name: Create or Update GitHub Release with Windows ZIP
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          files: Accessit_Compressor_v1.0.0_GPLv3_Windows_x64.zip
+          tag_name: ${{ github.ref_name }}
+          name: "Accessit Compressor ${{ github.ref_name }} (macOS & Windows PC)"
+          files: "Accessit_Compressor_*_GPLv3_Windows_x64.zip"
