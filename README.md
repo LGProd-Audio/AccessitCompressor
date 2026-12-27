@@ -1,9 +1,5 @@
 # Accessit Compressor v1.1.0
 
-[![License: GPL v3](https://shields.io)](https://gnu.org)
-[![Platform: macOS & Windows](https://shields.io)](#)
-[![Formats: VST3 | AU | Standalone](https://shields.io)](#)
-
 ---
 
 ## 🇫🇷 Français
