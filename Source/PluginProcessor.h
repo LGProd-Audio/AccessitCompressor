@@ -45,6 +45,10 @@ private:
     std::array<float, 2> capVoltageSlow { 0.0f, 0.0f };
     std::array<float, 2> opAmpPrevOut   { 0.0f, 0.0f };
 
+    // Cache CPU pour éviter les appels répétés à std::exp / decibelsToGain au repos
+    float cachedInGain = 1.0f;
+    std::array<float, 2> cachedDischCoeff { 0.999f, 0.999f };
+
     std::unique_ptr<juce::dsp::Oversampling<float>> oversampling;
 
     juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::Lagrange3rd> dryLatencyCompensator { 64 };
